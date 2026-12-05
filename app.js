@@ -16,7 +16,19 @@ function showModal(html){$('#box').innerHTML=html;$('#modal').classList.add('on'
 function hideModal(){$('#modal').classList.remove('on')}
 function ask(title,label,def){return new Promise(res=>{showModal(`<h2>${title}</h2><input type="text" id="mi" value="${esc(def||'')}" placeholder="${label}" autocomplete="off"><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">OK</button></div>`);const i=$('#mi');setTimeout(()=>i.focus(),50);$('#mc').onclick=()=>{hideModal();res(null)};$('#mo').onclick=()=>{const v=i.value.trim();if(!v)return;hideModal();res(v)}})}
 function yes(title,text){return new Promise(res=>{showModal(`<h2>${title}</h2><p>${text}</p><div class="row2"><button class="btn2" id="mc">No</button><button class="btn" id="mo">Yes</button></div>`);$('#mc').onclick=()=>{hideModal();res(false)};$('#mo').onclick=()=>{hideModal();res(true)}})}
-async function who(){let n=lget('dipname');if(!n){n=await ask('Who are you?','Your first name');if(n)lset('dipname',n)}return n}
+function pad(n){return String(n).padStart(2,'0')}
+function localDT(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+function dipForm(title,withWhat){return new Promise(res=>{
+  showModal(`<h2>${title}</h2>`+(withWhat?`<label class="fl">What was dipped</label><input type="text" id="fw" placeholder="Part or spindle name" autocomplete="off">`:'')+`<label class="fl">Initials or name</label><input type="text" id="fi" value="${esc(lget('dipname')||'')}" maxlength="30" autocomplete="off"><label class="fl">Date and time</label><input type="datetime-local" id="fd" value="${localDT(Date.now())}"><label class="fl">Notes (optional)</label><textarea id="fn" rows="3" placeholder="Anything worth noting"></textarea><div class="err" id="fe"></div><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">Save</button></div>`);
+  $('#mc').onclick=()=>{hideModal();res(null)};
+  $('#mo').onclick=()=>{
+    const w=withWhat?$('#fw').value.trim():'',n=$('#fi').value.trim(),t=new Date($('#fd').value).getTime(),note=$('#fn').value.trim();
+    if(withWhat&&!w){$('#fe').textContent='Enter what was dipped.';return}
+    if(!n){$('#fe').textContent='Enter your initials or name.';return}
+    if(isNaN(t)){$('#fe').textContent='Pick a date and time.';return}
+    lset('dipname',n);hideModal();res({what:w,name:n,ts:t,note});
+  };
+})}
 
 function loginView(msg){
   $('#app').innerHTML=`<div class="login"><h1>Dept 386 Dip List</h1><p>Enter the 6-digit PIN</p><input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="current-password"><div class="err" id="err">${msg||''}</div><button class="btn" id="go">Open</button></div>`;
@@ -51,7 +63,7 @@ function render(){
   if(tab==='ins'||tab==='sp'){
     body=items(tab==='ins'?'insert':'spindle').map(card).join('');
   }else if(tab==='ot'){
-    body=`<div class="card"><div class="nm" style="margin-bottom:8px">Anything else dipped the week of ${fmt(weekStart)}</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:8px">Add anything that is not on the list.</div><button class="btn" id="addo">ADD AN ITEM</button></div>`+others.map(o=>`<div class="card"><div class="top" style="margin:0"><div style="flex:1"><div class="nm">${esc(o.what)}</div><div class="sub">Dipped by ${esc(o.name)} at ${fmtTime(o.ts)}</div></div><button class="btn2" data-del="${o.id}" style="padding:8px 12px">Remove</button></div></div>`).join('');
+    body=`<div class="card"><div class="nm" style="margin-bottom:8px">Anything else dipped the week of ${fmt(weekStart)}</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:8px">Add anything that is not on the list.</div><button class="btn" id="addo">ADD AN ITEM</button></div>`+others.map(o=>`<div class="card"><div class="top" style="margin:0"><div style="flex:1"><div class="nm">${esc(o.what)}</div><div class="sub">Dipped by ${esc(o.name)} at ${fmtTime(o.ts)}${o.note?'<br>Note: '+esc(o.note):''}</div></div><button class="btn2" data-del="${o.id}" style="padding:8px 12px">Remove</button></div></div>`).join('');
   }else{
     const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
     body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
@@ -65,7 +77,7 @@ function card(i){
   const d=dips[i.id];
   const sub=i.type==='spindle'?`Spindle ${i.num}${i.hand?' · '+i.hand:''} · every ${i.every} days`:`${i.hand} · every ${i.every} days`;
   return `<div class="card"><div class="top">${photo(i)}<div><div class="nm">${esc(i.name)}</div><div class="sub">${sub}</div></div></div>`+
-   (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
+   (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
 }
 function printView(range,w){
   const rows=x=>x.map(i=>`<div class="prow"><div class="pph">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div><div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(i.name)}</div><div style="color:#1d3a68;font-weight:700">${i.type==='spindle'?'Spindle '+i.num+(i.hand?' · '+i.hand:''):i.hand}</div></div><div class="pbox"></div><div style="width:200px;font-size:11px"><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Name <span class="pl"></span></div><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Time <span class="pl"></span></div></div></div>`).join('');
@@ -79,10 +91,10 @@ function bind(){
   $('#td').onclick=()=>{const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;watch();render()};
   $('#pr').onclick=()=>window.print();
   $('#lo').onclick=()=>backend.logout();
-  $('#chn').onclick=async e=>{e.preventDefault();const n=await ask('Your name','Your first name',lget('dipname'));if(n){lset('dipname',n);render()}};
-  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const n=await who();if(!n)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,{name:n,ts:Date.now()})}catch(e){alert('Could not save. Check the connection.')}});
+  $('#chn').onclick=async e=>{e.preventDefault();const n=await ask('Your initials or name','Initials or name',lget('dipname'));if(n){lset('dipname',n);render()}};
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const f=await dipForm('Mark as dipped');if(!f)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
   document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(await yes('Undo this?','Remove the check mark for this item?'))backend.clearDip(iso(weekStart),b.dataset.un)});
-  const a=$('#addo');if(a)a.onclick=async()=>{const n=await who();if(!n)return;const t=await ask('What was dipped?','Part or spindle name');if(t)backend.addOther(iso(weekStart),{what:t,name:n,ts:Date.now()})};
+  const a=$('#addo');if(a)a.onclick=async()=>{const f=await dipForm('Add another item dipped',true);if(!f)return;try{await backend.addOther(iso(weekStart),{what:f.what,name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}};
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await yes('Remove this?','Remove this item from the list?'))backend.delOther(b.dataset.del)});
 }
 backend.onAuth(ok=>{authed=ok;if(ok)start();else{if(unsubD)unsubD();if(unsubO)unsubO();loginView()}});
