@@ -19,10 +19,12 @@ function yes(title,text){return new Promise(res=>{showModal(`<h2>${title}</h2><p
 function pad(n){return String(n).padStart(2,'0')}
 function localDT(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
 function dipForm(title,withWhat){return new Promise(res=>{
-  showModal(`<h2>${title}</h2>`+(withWhat?`<label class="fl">What was dipped</label><input type="text" id="fw" placeholder="Liners, parts, anything" autocomplete="off">`:'')+`<label class="fl">Initials or name</label><input type="text" id="fi" value="${esc(lget('dipname')||'')}" maxlength="30" autocomplete="off"><label class="fl">Date and time</label><input type="datetime-local" id="fd" value="${localDT(Date.now())}"><label class="fl">Notes (optional)</label><textarea id="fn" rows="3" placeholder="Anything worth noting"></textarea><div class="err" id="fe"></div><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">Save</button></div>`);
+  showModal(`<h2>${title}</h2>`+(withWhat?`<label class="fl">What was dipped</label><input type="text" id="fw" placeholder="Liners, parts, anything" autocomplete="off">`:'')+`<label class="fl">Initials or name</label><input type="text" id="fi" value="${esc(lget('dipname')||'')}" maxlength="30" autocomplete="off"><label class="fl">When was it dipped</label><div class="chips" id="fc"><button type="button" class="chip on" data-m="0">Just now</button><button type="button" class="chip" data-m="30">30 minutes ago</button><button type="button" class="chip" data-m="60">1 hour ago</button><button type="button" class="chip" data-m="120">2 hours ago</button><button type="button" class="chip" data-m="x">Pick date and time</button></div><input type="datetime-local" id="fd" value="${localDT(Date.now())}" style="display:none;margin-top:8px"><label class="fl">Notes (optional)</label><textarea id="fn" rows="3" placeholder="Anything worth noting"></textarea><div class="err" id="fe"></div><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">Save</button></div>`);
+  let mins='0';
+  document.querySelectorAll('#fc .chip').forEach(c=>c.onclick=()=>{mins=c.dataset.m;document.querySelectorAll('#fc .chip').forEach(x=>x.classList.toggle('on',x===c));$('#fd').style.display=mins==='x'?'block':'none'});
   $('#mc').onclick=()=>{hideModal();res(null)};
   $('#mo').onclick=()=>{
-    const w=withWhat?$('#fw').value.trim():'',n=$('#fi').value.trim(),t=new Date($('#fd').value).getTime(),note=$('#fn').value.trim();
+    const w=withWhat?$('#fw').value.trim():'',n=$('#fi').value.trim(),t=mins==='x'?new Date($('#fd').value).getTime():Date.now()-Number(mins)*60000,note=$('#fn').value.trim();
     if(withWhat&&!w){$('#fe').textContent='Enter what was dipped.';return}
     if(!n){$('#fe').textContent='Enter your initials or name.';return}
     if(isNaN(t)){$('#fe').textContent='Pick a date and time.';return}
