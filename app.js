@@ -41,7 +41,7 @@ function seedView(){
 }
 async function start(){
   $('#app').innerHTML='<div class="login"><p>Loading...</p></div>';
-  try{cfg=await backend.getConfig()}catch(e){$('#app').innerHTML='<div class="login"><p>Could not reach the list. Check the connection and reopen.</p></div>';return}
+  try{cfg=await backend.getConfig();try{const r=await fetch('schedule.json?'+Date.now(),{cache:'no-store'});if(r.ok){const o=await r.json();cfg.weeks=o.weeks;cfg.items.forEach(i=>{if(o.every&&o.every[i.id])i.every=o.every[i.id]})}}catch(_){}}catch(e){$('#app').innerHTML='<div class="login"><p>Could not reach the list. Check the connection and reopen.</p></div>';return}
   if(!cfg){seedView();return}
   try{imgs=await backend.getImages()}catch(e){imgs={}}
   const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;
