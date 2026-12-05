@@ -1,0 +1,89 @@
+import {backend} from './backend.js';
+const $=s=>document.querySelector(s);
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let cfg=null,imgs={},weekStart=null,dips={},others=[],tab='ins',unsubD=null,unsubO=null,authed=false;
+const lget=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const lset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmt=d=>MONTHS[d.getMonth()]+' '+d.getDate();
+function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function cycleWeek(ws){const n=Math.round((ws-pd(cfg.start))/(7*864e5));return ((n%4)+4)%4+1}
+function fmtTime(ts){const d=new Date(ts),t=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});return d.toDateString()===new Date().toDateString()?t:d.toLocaleDateString('en-US',{weekday:'long'})+' '+t}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function showModal(html){$('#box').innerHTML=html;$('#modal').classList.add('on')}
+function hideModal(){$('#modal').classList.remove('on')}
+function ask(title,label,def){return new Promise(res=>{showModal(`<h2>${title}</h2><input type="text" id="mi" value="${esc(def||'')}" placeholder="${label}" autocomplete="off"><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">OK</button></div>`);const i=$('#mi');setTimeout(()=>i.focus(),50);$('#mc').onclick=()=>{hideModal();res(null)};$('#mo').onclick=()=>{const v=i.value.trim();if(!v)return;hideModal();res(v)}})}
+function yes(title,text){return new Promise(res=>{showModal(`<h2>${title}</h2><p>${text}</p><div class="row2"><button class="btn2" id="mc">No</button><button class="btn" id="mo">Yes</button></div>`);$('#mc').onclick=()=>{hideModal();res(false)};$('#mo').onclick=()=>{hideModal();res(true)}})}
+async function who(){let n=lget('dipname');if(!n){n=await ask('Who are you?','Your first name');if(n)lset('dipname',n)}return n}
+
+function loginView(msg){
+  $('#app').innerHTML=`<div class="login"><h1>Dept 386 Dip List</h1><p>Enter the 6-digit PIN</p><input type="password" id="pin" inputmode="numeric" maxlength="6" autocomplete="current-password"><div class="err" id="err">${msg||''}</div><button class="btn" id="go">Open</button></div>`;
+  const go=async()=>{const p=$('#pin').value.trim();if(p.length<6){$('#err').textContent='The PIN is 6 digits.';return}$('#go').disabled=true;try{await backend.login(p)}catch(e){$('#err').textContent='Wrong PIN. Try again.';$('#go').disabled=false;$('#pin').value=''}};
+  $('#go').onclick=go;$('#pin').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+function seedView(){
+  $('#app').innerHTML=`<div class="login"><h1>No list loaded yet</h1><p>Choose the dip list data file to load it once. After that everyone sees it.</p><input type="file" id="f" accept=".json"><div class="err" id="err"></div></div>`;
+  $('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#err').textContent='Loading, please wait...';try{const o=JSON.parse(await f.text());await backend.seed(o);location.reload()}catch(x){$('#err').textContent='Could not load that file: '+x.message}};
+}
+async function start(){
+  $('#app').innerHTML='<div class="login"><p>Loading...</p></div>';
+  try{cfg=await backend.getConfig()}catch(e){$('#app').innerHTML='<div class="login"><p>Could not reach the list. Check the connection and reopen.</p></div>';return}
+  if(!cfg){seedView();return}
+  try{imgs=await backend.getImages()}catch(e){imgs={}}
+  const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;
+  watch();render();
+}
+function watch(){
+  if(unsubD)unsubD();if(unsubO)unsubO();
+  const w=iso(weekStart);dips={};others=[];
+  unsubD=backend.watchDips(w,m=>{dips=m;render()});
+  unsubO=backend.watchOther(w,a=>{others=a;render()});
+}
+function items(type){const ids=cfg.weeks[String(cycleWeek(weekStart))];const by={};cfg.items.forEach(i=>by[i.id]=i);return ids.map(i=>by[i]).filter(i=>i.type===type)}
+function counts(){const a=items('insert'),b=items('spindle');const d=x=>x.filter(i=>dips[i.id]).length;return{ia:d(a),it:a.length,sa:d(b),st:b.length}}
+function render(){
+  if(!authed||!cfg)return;
+  const c=counts(),done=c.ia+c.sa,total=c.it+c.st,w=cycleWeek(weekStart),end=addDays(weekStart,6);
+  const range=fmt(weekStart)+(weekStart.getFullYear()!==end.getFullYear()?', '+weekStart.getFullYear():'')+' through '+fmt(end)+', '+end.getFullYear();
+  let body='';
+  if(tab==='ins'||tab==='sp'){
+    body=items(tab==='ins'?'insert':'spindle').map(card).join('');
+  }else if(tab==='ot'){
+    body=`<div class="card"><div class="nm" style="margin-bottom:8px">Anything else dipped this week</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:8px">Add anything that is not on the list.</div><button class="btn" id="addo">ADD AN ITEM</button></div>`+others.map(o=>`<div class="card"><div class="top" style="margin:0"><div style="flex:1"><div class="nm">${esc(o.what)}</div><div class="sub">Dipped by ${esc(o.name)} at ${fmtTime(o.ts)}</div></div><button class="btn2" data-del="${o.id}" style="padding:8px 12px">Remove</button></div></div>`).join('');
+  }else{
+    const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
+    body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
+  }
+  $('#app').innerHTML=`<div class="hdr"><small>Dept 386 Dip List · Week ${w} of 4</small><h1>${range}</h1><div class="nav"><button id="pv">◀</button><button id="nx">▶</button><button id="td">This week</button><span class="sp"></span><button id="pr">Print</button><button id="lo">Log out</button></div><div class="bar"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="cnt">${done} of ${total} dipped this week</div></div>
+  <div class="tabs"><div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div><div class="tab ${tab==='ot'?'on':''}" data-t="ot">Other ${others.length||''}</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
+  bind();printView(range,w);
+}
+function photo(i){const s=imgs[i.img];return `<div class="ph">${s?`<img src="${s}" alt="">`:''}</div>`}
+function card(i){
+  const d=dips[i.id];
+  const sub=i.type==='spindle'?`Spindle ${i.num}${i.hand?' · '+i.hand:''} · every ${i.every} days`:`${i.hand} · every ${i.every} days`;
+  return `<div class="card"><div class="top">${photo(i)}<div><div class="nm">${esc(i.name)}</div><div class="sub">${sub}</div></div></div>`+
+   (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
+}
+function printView(range,w){
+  const rows=x=>x.map(i=>`<div class="prow"><div class="pph">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div><div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(i.name)}</div><div style="color:#1d3a68;font-weight:700">${i.type==='spindle'?'Spindle '+i.num+(i.hand?' · '+i.hand:''):i.hand}</div></div><div class="pbox"></div><div style="width:200px;font-size:11px"><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Name <span class="pl"></span></div><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Time <span class="pl"></span></div></div></div>`).join('');
+  const blank=Array.from({length:6},()=>`<div class="prow" style="height:44px"><span>What</span><span class="pl"></span><span>Time</span><span class="pl" style="max-width:90px"></span><span>Name</span><span class="pl" style="max-width:120px"></span></div>`).join('');
+  $('#print').innerHTML=`<div class="pban">DEPT 386 DIP LIST · WEEK OF ${fmt(weekStart).toUpperCase()} · Week ${w} of 4</div><div style="padding:4px 14px;font-size:12px">${range}</div>${rows(items('insert'))}${rows(items('spindle'))}<div class="pban" style="font-size:14px;margin-top:10px">OTHER ITEMS DIPPED</div>${blank}`;
+}
+function bind(){
+  document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;render()});
+  $('#pv').onclick=()=>{const p=addDays(weekStart,-7);if(p<pd(cfg.start))return;weekStart=p;watch();render()};
+  $('#nx').onclick=()=>{weekStart=addDays(weekStart,7);watch();render()};
+  $('#td').onclick=()=>{const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;watch();render()};
+  $('#pr').onclick=()=>window.print();
+  $('#lo').onclick=()=>backend.logout();
+  $('#chn').onclick=async e=>{e.preventDefault();const n=await ask('Your name','Your first name',lget('dipname'));if(n){lset('dipname',n);render()}};
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const n=await who();if(!n)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,{name:n,ts:Date.now()})}catch(e){alert('Could not save. Check the connection.')}});
+  document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(await yes('Undo this?','Remove the check mark for this item?'))backend.clearDip(iso(weekStart),b.dataset.un)});
+  const a=$('#addo');if(a)a.onclick=async()=>{const n=await who();if(!n)return;const t=await ask('What was dipped?','Part or spindle name');if(t)backend.addOther(iso(weekStart),{what:t,name:n,ts:Date.now()})};
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await yes('Remove this?','Remove this item from the list?'))backend.delOther(b.dataset.del)});
+}
+backend.onAuth(ok=>{authed=ok;if(ok)start();else{if(unsubD)unsubD();if(unsubO)unsubO();loginView()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dept 386 Dip List</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d3a68">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#eef3fb;color:#14181f;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto;min-height:100vh}
+.hdr{background:#1d3a68;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+.hdr small{opacity:.8;font-size:12px}.hdr h1{margin:2px 0 0;font-size:21px}
+.nav{display:flex;gap:8px;align-items:center;margin-top:8px}
+.nav button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:14px;font-weight:700}
+.nav .sp{flex:1}
+.bar{margin-top:10px;background:rgba(255,255,255,.2);border-radius:99px;height:10px}.bar i{display:block;height:10px;background:#7fd1a0;border-radius:99px;width:0;transition:width .3s}
+.cnt{font-size:12px;margin-top:5px}
+.tabs{display:flex;gap:8px;padding:10px 12px;overflow-x:auto}
+.tab{white-space:nowrap;background:#fff;border:1px solid #b8c8e0;border-radius:99px;padding:8px 14px;font-size:13px;font-weight:700;color:#1d3a68}
+.tab.on{background:#1d3a68;color:#fff;border-color:#1d3a68}
+.card{margin:0 12px 10px;background:#fff;border:1px solid #cdd8ea;border-radius:12px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.top{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ph{width:72px;height:72px;flex:none;background:#fff;border:1px solid #b8c8e0;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.ph img{max-width:66px;max-height:66px}
+.nm{font-weight:800;font-size:17px}.sub{color:#1d3a68;font-weight:700;font-size:13px;margin-top:2px}
+.btn{width:100%;background:#1d3a68;color:#fff;border:0;border-radius:8px;padding:12px;font-size:15px;font-weight:800}
+.done{display:flex;justify-content:space-between;align-items:center;background:#e3f4ea;color:#1d6b3a;border-radius:8px;padding:9px 10px;font-size:13px;font-weight:700}
+.done button{background:none;border:0;color:#1d6b3a;text-decoration:underline;font-size:12px}
+.note{margin:6px 14px;font-size:12px;color:#4a5361}
+.login{max-width:340px;margin:12vh auto;padding:0 18px;text-align:center}
+.login h1{color:#1d3a68;margin:0 0 4px}.login p{color:#4a5361;font-size:14px}
+input[type=password],input[type=text]{width:100%;font-size:22px;padding:12px;border:2px solid #b8c8e0;border-radius:10px;text-align:center;letter-spacing:.3em}
+input[type=text]{letter-spacing:0;font-size:16px;text-align:left}
+.err{color:#b3261e;font-size:13px;min-height:18px;margin:8px 0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.modal.on{display:flex}.box{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:340px}
+.box h2{margin:0 0 10px;font-size:18px;color:#1d3a68}.row2{display:flex;gap:8px;margin-top:12px}.row2 button{flex:1}
+.btn2{background:#e6ecf6;color:#1d3a68;border:0;border-radius:8px;padding:12px;font-size:15px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 8px;text-align:left;border-bottom:1px solid #dde5f2}th{color:#1d3a68}
+.print{display:none}
+@media print{
+ body{background:#fff}.wrap{display:none}.print{display:block}
+ .prow{display:flex;align-items:center;gap:10px;height:96px;padding:0 10px;border-bottom:1px solid #dde5f2;break-inside:avoid}
+ .prow:nth-child(even){background:#eef3fb}.pbox{width:28px;height:28px;border:2.5px solid #14181f;flex:none}
+ .pph{width:92px;height:88px;border:1px solid #b8c8e0;display:flex;align-items:center;justify-content:center}.pph img{max-width:86px;max-height:82px}
+ .pl{flex:1;border-bottom:1.5px solid #14181f;height:16px}.pban{background:#1d3a68;color:#fff;padding:10px 14px;font-size:22px;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .prow,.pph{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style></head><body>
+<div class="wrap" id="app"></div>
+<div class="print" id="print"></div>
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+<script type="module" src="app.js"></script>
+</body></html>
