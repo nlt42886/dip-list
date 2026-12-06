@@ -61,8 +61,11 @@ function render(){
   if(!authed||!cfg)return;
   const c=counts(),done=c.ia+c.sa,total=c.it+c.st,w=cycleWeek(weekStart),end=addDays(weekStart,6);
   const range=fmt(weekStart)+(weekStart.getFullYear()!==end.getFullYear()?', '+weekStart.getFullYear():'')+' through '+fmt(end)+', '+end.getFullYear();
+  const wide=window.innerWidth>=1000;if(wide&&(tab==='ins'||tab==='sp'))tab='all';if(!wide&&tab==='all')tab='ins';
   let body='';
-  if(tab==='ins'||tab==='sp'){
+  if(tab==='all'){
+    body=`<div class="cols"><section><h2>Inserts <span>${c.ia} of ${c.it} dipped</span></h2><div class="grid">${items('insert').map(card).join('')}</div></section><section><h2>Spindles <span>${c.sa} of ${c.st} dipped</span></h2><div class="grid">${items('spindle').map(card).join('')}</div></section></div>`;
+  }else if(tab==='ins'||tab==='sp'){
     body=items(tab==='ins'?'insert':'spindle').map(card).join('');
   }else if(tab==='ot'){
     body=`<div class="card"><div class="nm" style="margin-bottom:8px">Anything else dipped the week of ${fmt(weekStart)}</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:8px">Add anything that is not on the list.</div><button class="btn" id="addo">ADD AN ITEM</button></div>`+others.map(o=>`<div class="card"><div class="top" style="margin:0"><div style="flex:1"><div class="nm">${esc(o.what)}</div><div class="sub">Dipped by ${esc(o.name)} at ${fmtTime(o.ts)}${o.note?'<br>Note: '+esc(o.note):''}</div></div><button class="btn2" data-del="${o.id}" style="padding:8px 12px">Remove</button></div></div>`).join('');
@@ -70,8 +73,8 @@ function render(){
     const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
     body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
   }
-  $('#app').innerHTML=`<div class="hdr"><small>Dept 386 Dip List · Week ${w} of 4</small><h1>${range}</h1><div class="nav"><button id="pv">◀</button><button id="nx">▶</button><button id="td">Current week</button><span class="sp"></span><button id="pr">Print</button><button id="lo">Log out</button></div><div class="bar"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="cnt">${done} of ${total} dipped for the week of ${fmt(weekStart)}</div></div>
-  <div class="tabs"><div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div><div class="tab ${tab==='ot'?'on':''}" data-t="ot">Other ${others.length||''}</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
+  $('#app').innerHTML=`<div class="stick"><div class="hdr"><small>Dept 386 Dip List · Week ${w} of 4</small><h1>${range}</h1><div class="nav"><button id="pv">◀</button><button id="nx">▶</button><button id="td">Current week</button><span class="sp"></span><button id="pr">Print</button><button id="lo">Log out</button></div><div class="bar"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="cnt">${done} of ${total} dipped for the week of ${fmt(weekStart)}</div></div>
+  <div class="tabs">${wide?`<div class="tab ${tab==='all'?'on':''}" data-t="all">Dip list ${done}/${total}</div>`:`<div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div>`}<div class="tab ${tab==='ot'?'on':''}" data-t="ot">Other ${others.length||''}</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
   bind();printView(range,w);
 }
 function photo(i){const s=imgs[i.img];return `<div class="ph"${s?` data-big="${i.img}"`:''}>${s?`<img src="${s}" alt="">`:''}</div>`}
