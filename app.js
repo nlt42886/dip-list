@@ -1,7 +1,7 @@
 import {backend} from './backend.js';
 const $=s=>document.querySelector(s);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-let pvArgs=[],hist=[],hrange=4,cfg=null,imgs={},weekStart=null,dips={},others=[],tab='ins',unsubD=null,unsubO=null,authed=false;
+let pdips=null,unsubP=null,pvArgs=[],hist=[],hrange=4,cfg=null,imgs={},weekStart=null,dips={},others=[],tab='ins',unsubD=null,unsubO=null,authed=false;
 const lget=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -54,7 +54,18 @@ function watch(){
   const w=iso(weekStart);dips={};others=[];
   unsubD=backend.watchDips(w,m=>{dips=m;render()});
   unsubO=backend.watchOther(w,a=>{others=a;render()});
+  if(unsubP){unsubP();unsubP=null}pdips=null;
+  const pv=addDays(weekStart,-7);
+  if(pv>=pd(cfg.start))unsubP=backend.watchDips(iso(pv),m=>{pdips=m;render()});
 }
+function pastDue(){
+  const t=mondayOf(new Date()),st=pd(cfg.start),cur=t<st?st:t;
+  if(pdips===null||weekStart>cur)return [];
+  const by={};cfg.items.forEach(i=>by[i.id]=i);
+  return (cfg.weeks[String(cycleWeek(addDays(weekStart,-7)))]||[]).filter(id=>!pdips[id]).map(id=>by[id]).filter(Boolean);
+}
+function pdCard(i){return `<div class="card pdc"><div class="top">${photo(i)}<div style="flex:1"><div class="nm">${esc(i.name)}</div><div class="sub">${i.type==='spindle'?'':esc(i.hand||'')}</div></div>${i.type==='spindle'?`<div class="snum"><small>SPINDLE</small><b>${esc(i.num)}</b></div>`:''}</div><button class="btn" data-mkp="${i.id}">MARK AS DIPPED</button></div>`}
+function pdSection(){const l=pastDue();if(!l.length)return '';return `<div class="pdh"><b>PAST DUE FROM LAST WEEK (${l.length})</b><span>Scheduled the week of ${fmt(addDays(weekStart,-7))} and not marked dipped</span></div>${l.map(pdCard).join('')}<div class="pdh pdh2"><b>THIS WEEK</b></div>`}
 function items(type){const ids=cfg.weeks[String(cycleWeek(weekStart))];const by={};cfg.items.forEach(i=>by[i.id]=i);return ids.map(i=>by[i]).filter(i=>i.type===type)}
 function counts(){const a=items('insert'),b=items('spindle');const d=x=>x.filter(i=>dips[i.id]).length;return{ia:d(a),it:a.length,sa:d(b),st:b.length}}
 function render(){
@@ -77,6 +88,7 @@ function render(){
     const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
     body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
   }
+  if(tab==='all'||tab==='ins'||tab==='sp')body=pdSection()+body;
   $('#app').innerHTML=`<div class="stick"><div class="hdr"><small>Dept 386 Dip List · Week ${w} of 4</small><h1>${range}</h1><div class="nav"><button id="pv">◀</button><button id="nx">▶</button><button id="td">Current week</button><span class="sp"></span><button id="pr">Print</button><button id="lo">Log out</button></div><div class="bar"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="cnt">${done} of ${total} dipped for the week of ${fmt(weekStart)}</div></div>
   <div class="tabs">${wide?`<div class="tab ${tab==='all'?'on':''}" data-t="all">Dip list ${done}/${total}</div>`:`<div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div>`}<div class="tab ${tab==='ot'?'on':''}" data-t="ot">Add Dip ${others.length||''}</div><div class="tab ${tab==='hi'?'on':''}" data-t="hi">History</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
   pvArgs=[range,w];bind();printView(range,w);
@@ -104,13 +116,15 @@ function printView(range,w){
   const page=(title,chunk,n)=>`<div class="pg"><div class="ph1"><div><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>${title}</h1></div><div class="pmeta"><span>PLANT<b>Plant 1</b></span><span>ROTATION<b>Week ${w} of 4</b></span></div></div>`+
     `<div class="pbn"><span style="font-size:22px;font-weight:800;letter-spacing:.04em">WEEK OF ${short}</span><span style="font-size:13px;font-weight:600">${sub}</span></div>`+
     `<div class="pth"><div>PHOTO</div><div>${chunk[0].type==='spindle'?'PART NAME / SPINDLE NUMBER':'INSERT PART NAME'}</div><div>HAND</div><div>DIPPED / NAME</div></div>`+
-    chunk.map(row).join('')+wi(chunk.length)+
-    `<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">Notes / carry-over:</div><b>Page ${n} of 5</b></div></div>`;
+    chunk.map(row).join('')+(n?wi(chunk.length):"")+
+    `<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">Notes / carry-over:</div><b>${n?"Page "+n+" of 5":"Extra page"}</b></div></div>`;
   const ins=items('insert'),sp=items('spindle').sort((a,b)=>(+a.num)-(+b.num));
   const hand=(ins[0]&&ins[0].hand)||'';
   let html='',n=1;
   [ins.slice(0,6),ins.slice(6,11),ins.slice(11)].forEach(c=>{if(c.length)html+=page(hand+' Inserts',c,n++)});
   n=4;[sp.slice(0,6),sp.slice(6)].forEach(c=>{if(c.length)html+=page((w%2?'Odd':'Even')+' Spindles',c,n++)});
+  const pdl=pastDue();
+  for(let q=0;q<pdl.length;q+=6)html+=page('Past Due From Last Week',pdl.slice(q,q+6),0);
   $('#print').innerHTML=html;
 }
 function histFrom(){if(!hrange)return '0000-00-00';return iso(addDays(mondayOf(new Date()),-7*(hrange-1)))}
@@ -153,6 +167,7 @@ function bind(){
   $('#chn').onclick=async e=>{e.preventDefault();const n=await ask('Your initials or name','Initials or name',lget('dipname'));if(n){lset('dipname',n);render()}};
   document.querySelectorAll('[data-big]').forEach(p=>p.onclick=()=>{showModal(`<img src="${imgs[p.dataset.big]}" alt="" style="width:100%;border-radius:8px"><div class="row2" style="margin-top:12px"><button class="btn" id="mc">Close</button></div>`);$('#mc').onclick=hideModal;$('#modal').onclick=e=>{if(e.target.id==='modal')hideModal()}});
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const f=await dipForm('Mark as dipped');if(!f)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
+  document.querySelectorAll('[data-mkp]').forEach(b=>b.onclick=async()=>{const f=await dipForm('Mark as dipped');if(!f)return;try{await backend.setDip(iso(addDays(weekStart,-7)),b.dataset.mkp,{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
   document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(await yes('Undo this?','Remove the check mark for this item?'))backend.clearDip(iso(weekStart),b.dataset.un)});
   const a=$('#addo');if(a)a.onclick=async()=>{const f=await dipForm('Add another item dipped',true);if(!f)return;try{await backend.addOther(iso(weekStart),{what:f.what,name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}};
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await yes('Remove this?','Remove this item from the list?'))backend.delOther(b.dataset.del)});
