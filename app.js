@@ -93,7 +93,7 @@ function render(){
 function photo(i){const s=imgs[i.img];return `<div class="ph"${s?` data-big="${i.img}"`:''}>${s?`<img src="${s}" alt="">`:''}</div>`}
 function card(i){
   const d=dips[i.id];
-  const sub=i.type==='spindle'?`${i.hand?i.hand+' · ':''}every ${i.every} days`:`${i.hand} · every ${i.every} days`;
+  const sub=i.hand||'';
   return `<div class="card${d?' isdone':''}"><div class="top">${photo(i)}<div style="flex:1"><div class="nm">${esc(i.name)}</div><div class="sub">${sub}</div></div>${i.type==='spindle'?`<div class="snum"><small>SPINDLE</small><b>${esc(i.num)}</b></div>`:''}</div>`+
    (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
 }
