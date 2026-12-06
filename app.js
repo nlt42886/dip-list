@@ -72,7 +72,7 @@ function render(){
   }else if(tab==='hi'){
     const rows=histRows();
     body=`<div class="card"><div class="nm" style="margin-bottom:8px">Completion history</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:10px">Oldest first. Shows what was dipped, when, and by who.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${[[1,'This week'],[4,'Last 4 weeks'],[8,'Last 8 weeks'],[26,'Last 6 months'],[0,'Everything']].map(([n,l])=>`<button class="chip ${hrange===n?'on':''}" data-hr="${n}">${l}</button>`).join('')}</div><button class="btn" id="phi">PRINT HISTORY</button></div>`+
-    (rows.length?histGroups().map(g=>`<div class="hwk"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>`+g.days.map(d=>`<div class="hdy"><span>${esc(d.lab)}</span><span>${d.rows.length} dipped</span></div><div class="card" style="margin-top:0;border-radius:0 0 10px 10px">${d.rows.map(r=>`<div class="hrw"><span class="ht">${esc(r.time)}</span><span class="hw"><b>${esc(r.what)}</b>${r.note?'<br><small>Note: '+esc(r.note)+'</small>':''}</span><span class="hm">${esc(r.name)}</span></div>`).join('')}</div>`).join('')).join(''):`<div class="card"><div class="sub">Nothing has been marked dipped in this range yet.</div></div>`);
+    (histGroups().length?histGroups().map(g=>`<div class="hwk"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>`+g.days.map(d=>`<div class="hdy"><span>${esc(d.lab)}</span><span>${d.rows.length} dipped</span></div><div class="card" style="margin-top:0;border-radius:0 0 10px 10px">${d.rows.map(r=>`<div class="hrw"><span class="ht">${esc(r.time)}</span><span class="hw"><b>${esc(r.what)}</b>${r.note?'<br><small>Note: '+esc(r.note)+'</small>':''}</span><span class="hm">${esc(r.name)}</span></div>`).join('')}</div>`).join('')+missBox(g,false)).join(''):`<div class="card"><div class="sub">Nothing has been marked dipped in this range yet.</div></div>`);
   }else{
     const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
     body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
@@ -119,21 +119,25 @@ function histRows(){
   const by={};cfg.items.forEach(i=>by[i.id]=i);const from=histFrom();
   return hist.filter(x=>x.week>=from).map(x=>{
     let what;if(x.kind==='other')what='Other: '+x.what;else{const i=by[x.item];what=i?(i.type==='spindle'?'Spindle '+i.num+' · '+i.name:i.name+(i.hand?' · '+i.hand:'')):x.item}
-    return {ts:x.ts,week:x.week,kind:x.kind,time:new Date(x.ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),what,name:x.name||'',note:x.note||''};
+    return {id:x.item,ts:x.ts,week:x.week,kind:x.kind,time:new Date(x.ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),what,name:x.name||'',note:x.note||''};
   }).sort((a,b)=>a.ts-b.ts);
 }
 function histGroups(){
-  const rows=histRows(),wk={};
+  const rows=histRows(),wk={},by={};cfg.items.forEach(i=>by[i.id]=i);
   rows.forEach(r=>{(wk[r.week]=wk[r.week]||[]).push(r)});
-  return Object.keys(wk).sort().map(k=>{
-    const ws=pd(k),cw=cycleWeek(ws),total=(cfg.weeks[String(cw)]||[]).length,list=wk[k],dn=list.filter(r=>r.kind==='item').length,days=[];
+  const st=pd(cfg.start),cur0=mondayOf(new Date()),cur=cur0<st?st:cur0,f=histFrom();let s0=f==='0000-00-00'?st:pd(f);if(s0<st)s0=st;
+  const keys=[];for(let d=new Date(s0);d<=cur;d=addDays(d,7))keys.push(iso(d));
+  return keys.filter(k=>wk[k]||k<iso(cur)).map(k=>{
+    const ws=pd(k),cw=cycleWeek(ws),ids=cfg.weeks[String(cw)]||[],list=wk[k]||[],doneIds=new Set(list.filter(r=>r.kind==='item').map(r=>r.id)),days=[];
     list.forEach(r=>{const lab=new Date(r.ts).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});let d=days[days.length-1];if(!d||d.lab!==lab){d={lab,rows:[]};days.push(d)}d.rows.push(r)});
-    return {title:'WEEK OF '+fmt(ws).toUpperCase(),sub:fmt(ws)+' · Week '+cw+' of 4 · '+dn+' of '+total+' dipped',days};
+    const missed=k<iso(cur)?ids.filter(id=>!doneIds.has(id)).map(id=>by[id]).filter(Boolean).sort((a,b)=>(a.type===b.type?(+a.num||0)-(+b.num||0):(a.type==='insert'?-1:1))).map(i=>i.type==='spindle'?'Spindle '+i.num+' · '+i.name:i.name+(i.hand?' · '+i.hand:'')):null;
+    return {title:'WEEK OF '+fmt(ws).toUpperCase(),sub:fmt(ws)+' · Week '+cw+' of 4 · '+doneIds.size+' of '+ids.length+' dipped',days,missed};
   });
 }
+function missBox(g,pr){return g.missed===null?'':g.missed.length?`<div class="${pr?'hpm':'hmiss'}"><h3>NOT DIPPED THIS WEEK (${g.missed.length})</h3>${g.missed.map(m=>`<div>${esc(m)}</div>`).join('')}</div>`:`<div class="${pr?'hpk':'hok'}">Everything scheduled this week was dipped.</div>`}
 function printHistory(){
   const groups=histGroups(),lab={1:'This week',4:'Last 4 weeks',8:'Last 8 weeks',26:'Last 6 months',0:'All history'}[hrange];
-  $('#print').innerHTML=`<div class="hpr"><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>Dip Completion History</h1><div class="pbn" style="margin-bottom:10px"><span style="font-size:16px;font-weight:800">${lab.toUpperCase()} · OLDEST FIRST</span><span style="font-size:13px;font-weight:600">Printed ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</span></div>${groups.map(g=>`<div class="hpw"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>`+g.days.map(d=>`<div class="hpd"><span>${esc(d.lab)}</span><span>${d.rows.length} dipped</span></div><table>${d.rows.map(r=>`<tr><td style="width:84px">${esc(r.time)}</td><td><b>${esc(r.what)}</b>${r.note?'<div class="hn">Note: '+esc(r.note)+'</div>':''}</td><td style="width:60px">${esc(r.name)}</td></tr>`).join('')}</table>`).join('')).join('')||'<div>Nothing dipped in this range.</div>'}</div>`;
+  $('#print').innerHTML=`<div class="hpr"><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>Dip Completion History</h1><div class="pbn" style="margin-bottom:10px"><span style="font-size:16px;font-weight:800">${lab.toUpperCase()} · OLDEST FIRST</span><span style="font-size:13px;font-weight:600">Printed ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</span></div>${groups.map(g=>`<div class="hpw"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>`+g.days.map(d=>`<div class="hpd"><span>${esc(d.lab)}</span><span>${d.rows.length} dipped</span></div><table>${d.rows.map(r=>`<tr><td style="width:84px">${esc(r.time)}</td><td><b>${esc(r.what)}</b>${r.note?'<div class="hn">Note: '+esc(r.note)+'</div>':''}</td><td style="width:60px">${esc(r.name)}</td></tr>`).join('')}</table>`).join('')+missBox(g,true)).join('')||'<div>Nothing dipped in this range.</div>'}</div>`;
   const back=()=>{window.removeEventListener('afterprint',back);printView(...pvArgs)};window.addEventListener('afterprint',back);
   window.print();
 }
