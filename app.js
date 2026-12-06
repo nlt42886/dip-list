@@ -104,4 +104,12 @@ function bind(){
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await yes('Remove this?','Remove this item from the list?'))backend.delOther(b.dataset.del)});
 }
 backend.onAuth(ok=>{authed=ok;if(ok)start();else{if(unsubD)unsubD();if(unsubO)unsubO();loginView()}});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload();}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{
+    r.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{});});
+    setInterval(()=>r.update().catch(()=>{}),5*60*1000);
+  }).catch(()=>{});
+}
