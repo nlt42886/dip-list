@@ -101,28 +101,41 @@ function card(i){
    (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
 }
 function printView(range,w){
-  const L=(d)=>d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  const end=addDays(weekStart,6),sameYear=weekStart.getFullYear()===end.getFullYear();
-  const sub=`${L(weekStart)}${sameYear?'':', '+weekStart.getFullYear()} through ${L(end)}, ${end.getFullYear()}`;
+  const M=d=>`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`;
+  const end=addDays(weekStart,6),rng=`${M(weekStart)} – ${M(end)}`;
   const short=weekStart.toLocaleDateString('en-US',{month:'long',day:'numeric'}).toUpperCase();
-  const ln='border-bottom:1.5px solid #14181f;height:14px',lab='font-size:11px;color:#4a5361;font-weight:600';
-  const nl=`<span style="display:flex;align-items:flex-end;gap:4px;height:18px"><span style="width:40px">NAMELBL</span><span style="flex:1;border-bottom:1.5px solid #14181f;height:13px"></span></span>`;
-  const row=(i,k)=>`<div class="pr" style="background:${k%2?'#f1f5fb':'#fff'}"><div class="pp">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div>`+
-    `<div class="pn"><div style="font-weight:800;font-size:19px;line-height:1.15">${esc(i.name)}</div>${i.type==='spindle'?`<div class="ps"><small>SPINDLE</small><b>${esc(i.num)}</b></div>`:''}</div>`+
-    `<div class="phd">${esc(i.hand||'')}</div>`+
-    `<div class="pd"><div class="pbx"></div><div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#4a5361;font-weight:600;flex:1;padding-right:8px">${nl.replace('NAMELBL','Name')}${nl.replace('NAMELBL','Time')}</div></div></div>`;
-  const wi=r=>{const nr=Math.min(5,Math.floor(((8-r)*96-40)/38));let h='<div class="pwh">OTHER ITEMS DIPPED <span>Write in anything else dipped this week that is not listed above</span></div>';
-    for(let q=0;q<nr;q++)h+=`<div style="display:flex;align-items:flex-end;gap:10px;height:38px;padding:0 12px 6px;${q%2===0?'background:#eef3fb;':''}"><span style="${lab}">What</span><span style="flex:1;${ln}"></span><span style="${lab}">Time</span><span style="width:90px;${ln}"></span><span style="${lab}">Name</span><span style="width:150px;${ln}"></span></div>`;return h};
-  const page=(title,chunk,n)=>`<div class="pg"><div class="ph1"><div><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>${title}</h1></div><div class="pmeta"><span>PLANT<b>Plant 1</b></span><span>ROTATION<b>Week ${w} of 4</b></span></div></div>`+
-    `<div class="pbn"><span style="font-size:22px;font-weight:800;letter-spacing:.04em">WEEK OF ${short}</span><span style="font-size:13px;font-weight:600">${sub}</span></div>`+
-    `<div class="pth"><div>PHOTO</div><div>${chunk[0].type==='spindle'?'PART NAME / SPINDLE NUMBER':'INSERT PART NAME'}</div><div>HAND</div><div>DIPPED / NAME</div></div>`+
-    chunk.map(row).join('')+(n?wi(chunk.length):"")+
-    `<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">Notes / carry-over:</div><b>${n?"Page "+n+" of 5":"Extra page"}</b></div></div>`;
+  const hole=s=>`<div style="position:absolute;top:50%;width:9px;height:9px;margin-top:-4.5px;border:2px solid #000;border-radius:50%;background:#fff;${s}:6px"></div>`;
+  const tag=n=>`<div style="position:relative;width:112px;height:62px;border:3px solid #000;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;flex:none;background:#fff">${hole('left')}${hole('right')}${esc(n)}</div>`;
+  const CB='<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;align-self:center"><div style="width:28px;height:28px;border:2.5px solid #000"></div><span style="font-size:8px;font-weight:800;letter-spacing:.06em">DONE</span></div>';
+  const nl=l=>`<span style="display:flex;align-items:flex-end;gap:4px;height:18px"><span style="width:34px">${l}</span><span style="flex:1;border-bottom:1.5px solid #000;height:13px"></span></span>`;
+  const CHK='<svg width="22" height="18" viewBox="0 0 22 18"><path d="M2 10 L8 16 L20 2" fill="none" stroke="#000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const COLS={spindle:'96px 330px 100px 210px',insert:'96px 236px 128px 276px'};
+  const TOP='<div style="white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:.08em;color:#222">DIP SCHEDULE · COATINGS DEPT 386 · MUSTANG METALLIZERS</div>';
+  const dateBlk=`<div style="text-align:center;line-height:1.25"><div style="font-size:10px;font-weight:700;letter-spacing:.1em;white-space:nowrap">DIP SCHEDULE FOR</div><div style="font-size:14px;font-weight:800;white-space:nowrap">${rng}</div></div>`;
+  const wkbar=(left,right)=>`<div class="qw"><span style="font-size:26px;font-weight:800;letter-spacing:.02em;white-space:nowrap">${left}</span>${right}</div>`;
+  const row=i=>{const sp=i.type==='spindle';
+    return `<div class="pr" style="grid-template-columns:${COLS[i.type]}"><div style="padding-left:8px"><div class="pp">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div></div>`+
+    `<div style="padding-left:8px;display:flex;align-items:center;gap:14px">${sp?tag(i.num):''}<div style="font-weight:800;font-size:19px;line-height:1.15">${esc(i.name)}</div></div>`+
+    `<div style="text-align:center;font-weight:800;font-size:16px">${esc(i.hand||(sp?'N/A':''))}</div>`+
+    `<div style="padding-left:8px;display:flex;align-items:stretch;gap:10px;height:44px">${CB}<div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#222;font-weight:600;flex:1;padding-right:8px">${nl('Name')}${nl('Time')}</div></div></div>`};
+  const th=sp=>`<div class="pth" style="grid-template-columns:${COLS[sp?'spindle':'insert']}"><div style="padding-left:8px;width:100px;text-align:center">PHOTO</div><div style="padding-left:8px">${sp?'SPINDLE # / PART NAME':'INSERT PART NAME'}</div><div style="text-align:center">HAND</div><div style="padding-left:8px;display:flex;gap:10px;align-items:center"><span style="width:28px;display:flex;justify-content:center">${CHK}</span><span style="flex:1;text-align:center;padding-left:38px;padding-right:8px">DIPPED BY</span></div></div>`;
+  const foot=(t,n)=>`<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">${t}</div><b>${n}</b></div>`;
+  const titleRow=(t,r)=>`<div class="qt"><h1>${t}</h1>${r}</div>`;
+  const meta=`<div class="pmeta"><span>PLANT<b>Plant 1</b></span><span>ROTATION<b>Week ${w} of 4</b></span></div>`;
+  const page=(title,chunk,n)=>`<div class="pg">${TOP}${wkbar('WEEK OF '+short,dateBlk)}${titleRow(title,meta)}<div style="height:8px"></div><div>${th(chunk[0].type==='spindle')}${chunk.map(row).join('')}</div>${foot('Notes / carry-over:',n?'Page '+n+' of 6':'Extra page')}</div>`;
+  const G='display:grid;grid-template-columns:1fr 120px 100px 170px;gap:14px;align-items:end';
+  const ul='<span style="border-bottom:1.5px solid #14181f;height:16px"></span>';
+  const hd=t=>`<div style="font-size:11px;font-weight:800;letter-spacing:.08em">${t}</div>`;
+  const other=`<div class="pg">${TOP}${wkbar('OTHER ITEMS DIPPED',`<div style="display:flex;align-items:flex-end;gap:8px;font-size:12px;font-weight:700"><span>WEEK OF</span><span style="width:190px;border-bottom:1.5px solid #000;height:18px;text-align:center;font-weight:800;font-size:13px">${rng}</span></div>`)}`+
+    titleRow('<span style="font-size:20px">Not on the schedule. Write in anything else that was dipped.</span>','<div class="pmeta"><span>PLANT<b>Plant 1</b></span></div>')+
+    `<div style="height:8px"></div><div><div style="${G};border-bottom:1px solid #000;padding-bottom:5px;height:26px;box-sizing:border-box">${hd('WHAT WAS DIPPED')}${hd('DATE')}${hd('TIME')}${hd('NAME')}</div>`+
+    Array.from({length:17},()=>`<div style="${G};height:46px;padding-bottom:6px;box-sizing:border-box">${ul}${ul}${ul}${ul}</div>`).join('')+`</div>${foot('Notes:','Page 6 of 6')}</div>`;
   const ins=items('insert'),sp=items('spindle').sort((a,b)=>(+a.num)-(+b.num));
   const hand=(ins[0]&&ins[0].hand)||'';
   let html='',n=1;
   [ins.slice(0,6),ins.slice(6,11),ins.slice(11)].forEach(c=>{if(c.length)html+=page(hand+' Inserts',c,n++)});
   n=4;[sp.slice(0,6),sp.slice(6)].forEach(c=>{if(c.length)html+=page((w%2?'Odd':'Even')+' Spindles',c,n++)});
+  html+=other;
   const pdl=pastDue();
   for(let q=0;q<pdl.length;q+=6)html+=page('Past Due From Last Week',pdl.slice(q,q+6),0);
   $('#print').innerHTML=html;
