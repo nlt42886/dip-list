@@ -61,7 +61,7 @@ function render(){
   if(!authed||!cfg)return;
   const c=counts(),done=c.ia+c.sa,total=c.it+c.st,w=cycleWeek(weekStart),end=addDays(weekStart,6);
   const range=fmt(weekStart)+(weekStart.getFullYear()!==end.getFullYear()?', '+weekStart.getFullYear():'')+' through '+fmt(end)+', '+end.getFullYear();
-  const wide=window.innerWidth>=1000;if(wide&&(tab==='ins'||tab==='sp'))tab='all';if(!wide&&tab==='all')tab='ins';
+  const wide=window.innerWidth>=900;if(wide&&(tab==='ins'||tab==='sp'))tab='all';if(!wide&&tab==='all')tab='ins';
   let body='';
   if(tab==='all'){
     body=`<div class="cols"><section><h2>Inserts <span>${c.ia} of ${c.it} dipped</span></h2><div class="grid">${items('insert').map(card).join('')}</div></section><section><h2>Spindles <span>${c.sa} of ${c.st} dipped</span></h2><div class="grid">${items('spindle').map(card).join('')}</div></section></div>`;
