@@ -85,9 +85,29 @@ function card(i){
    (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
 }
 function printView(range,w){
-  const rows=x=>x.map(i=>`<div class="prow"><div class="pph">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div><div style="flex:1"><div style="font-weight:800;font-size:17px">${esc(i.name)}</div><div style="color:#1d3a68;font-weight:700">${i.type==='spindle'?'Spindle '+i.num+(i.hand?' · '+i.hand:''):i.hand}</div></div><div class="pbox"></div><div style="width:200px;font-size:11px"><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Name <span class="pl"></span></div><div style="display:flex;gap:4px;align-items:flex-end;height:30px">Time <span class="pl"></span></div></div></div>`).join('');
-  const blank=Array.from({length:6},()=>`<div class="prow" style="height:44px"><span>What</span><span class="pl"></span><span>Time</span><span class="pl" style="max-width:90px"></span><span>Name</span><span class="pl" style="max-width:120px"></span></div>`).join('');
-  $('#print').innerHTML=`<div class="pban">DEPT 386 DIP LIST · WEEK OF ${fmt(weekStart).toUpperCase()} · Week ${w} of 4</div><div style="padding:4px 14px;font-size:12px">${range}</div>${rows(items('insert'))}${rows(items('spindle'))}<div class="pban" style="font-size:14px;margin-top:10px">OTHER ITEMS DIPPED</div>${blank}`;
+  const L=(d)=>d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  const end=addDays(weekStart,6),sameYear=weekStart.getFullYear()===end.getFullYear();
+  const sub=`${L(weekStart)}${sameYear?'':', '+weekStart.getFullYear()} through ${L(end)}, ${end.getFullYear()}`;
+  const short=weekStart.toLocaleDateString('en-US',{month:'long',day:'numeric'}).toUpperCase();
+  const ln='border-bottom:1.5px solid #14181f;height:14px',lab='font-size:11px;color:#4a5361;font-weight:600';
+  const nl=`<span style="display:flex;align-items:flex-end;gap:4px;height:18px"><span style="width:40px">NAMELBL</span><span style="flex:1;border-bottom:1.5px solid #14181f;height:13px"></span></span>`;
+  const row=(i,k)=>`<div class="pr" style="background:${k%2?'#f1f5fb':'#fff'}"><div class="pp">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div>`+
+    `<div class="pn"><div style="font-weight:800;font-size:19px;line-height:1.15">${esc(i.name)}</div>${i.type==='spindle'?`<div class="ps"><small>SPINDLE</small><b>${esc(i.num)}</b></div>`:''}</div>`+
+    `<div class="phd">${esc(i.hand||'')}</div>`+
+    `<div class="pd"><div class="pbx"></div><div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#4a5361;font-weight:600;flex:1;padding-right:8px">${nl.replace('NAMELBL','Name')}${nl.replace('NAMELBL','Time')}</div></div></div>`;
+  const wi=r=>{const nr=Math.min(5,Math.floor(((8-r)*96-40)/38));let h='<div class="pwh">OTHER ITEMS DIPPED <span>Write in anything else dipped this week that is not listed above</span></div>';
+    for(let q=0;q<nr;q++)h+=`<div style="display:flex;align-items:flex-end;gap:10px;height:38px;padding:0 12px 6px;${q%2===0?'background:#eef3fb;':''}"><span style="${lab}">What</span><span style="flex:1;${ln}"></span><span style="${lab}">Time</span><span style="width:90px;${ln}"></span><span style="${lab}">Name</span><span style="width:150px;${ln}"></span></div>`;return h};
+  const page=(title,chunk,n)=>`<div class="pg"><div class="ph1"><div><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>${title}</h1></div><div class="pmeta"><span>PLANT<b>Plant 1</b></span><span>ROTATION<b>Week ${w} of 4</b></span></div></div>`+
+    `<div class="pbn"><span style="font-size:22px;font-weight:800;letter-spacing:.04em">WEEK OF ${short}</span><span style="font-size:13px;font-weight:600">${sub}</span></div>`+
+    `<div class="pth"><div>PHOTO</div><div>${chunk[0].type==='spindle'?'PART NAME / SPINDLE NUMBER':'INSERT PART NAME'}</div><div>HAND</div><div>DIPPED / NAME</div></div>`+
+    chunk.map(row).join('')+wi(chunk.length)+
+    `<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">Notes / carry-over:</div><b>Page ${n} of 5</b></div></div>`;
+  const ins=items('insert'),sp=items('spindle').sort((a,b)=>(+a.num)-(+b.num));
+  const hand=(ins[0]&&ins[0].hand)||'';
+  let html='',n=1;
+  [ins.slice(0,6),ins.slice(6,11),ins.slice(11)].forEach(c=>{if(c.length)html+=page(hand+' Inserts',c,n++)});
+  n=4;[sp.slice(0,6),sp.slice(6)].forEach(c=>{if(c.length)html+=page((w%2?'Odd':'Even')+' Spindles',c,n++)});
+  $('#print').innerHTML=html;
 }
 function bind(){
   document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;render()});
