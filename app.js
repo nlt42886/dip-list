@@ -1,7 +1,7 @@
 import {backend} from './backend.js';
 const $=s=>document.querySelector(s);
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-let cfg=null,imgs={},weekStart=null,dips={},others=[],tab='ins',unsubD=null,unsubO=null,authed=false;
+let pvArgs=[],hist=[],hrange=4,cfg=null,imgs={},weekStart=null,dips={},others=[],tab='ins',unsubD=null,unsubO=null,authed=false;
 const lget=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
 const lset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -69,13 +69,17 @@ function render(){
     body=items(tab==='ins'?'insert':'spindle').map(card).join('');
   }else if(tab==='ot'){
     body=`<div class="card"><div class="nm" style="margin-bottom:8px">Anything else dipped the week of ${fmt(weekStart)}</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:8px">Add anything that is not on the list.</div><button class="btn" id="addo">ADD AN ITEM</button></div>`+others.map(o=>`<div class="card"><div class="top" style="margin:0"><div style="flex:1"><div class="nm">${esc(o.what)}</div><div class="sub">Dipped by ${esc(o.name)} at ${fmtTime(o.ts)}${o.note?'<br>Note: '+esc(o.note):''}</div></div><button class="btn2" data-del="${o.id}" style="padding:8px 12px">Remove</button></div></div>`).join('');
+  }else if(tab==='hi'){
+    const rows=histRows();
+    body=`<div class="card"><div class="nm" style="margin-bottom:8px">Completion history</div><div class="sub" style="font-weight:400;color:#4a5361;margin-bottom:10px">Oldest first. Shows what was dipped, when, and by who.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${[[1,'This week'],[4,'Last 4 weeks'],[8,'Last 8 weeks'],[26,'Last 6 months'],[0,'Everything']].map(([n,l])=>`<button class="chip ${hrange===n?'on':''}" data-hr="${n}">${l}</button>`).join('')}</div><button class="btn" id="phi">PRINT HISTORY</button></div>`+
+    (rows.length?`<div class="card" style="overflow-x:auto"><table><tr><th>Date and time</th><th>What</th><th>Name</th></tr>`+rows.map(r=>`<tr><td style="white-space:nowrap">${esc(r.when)}</td><td><b>${esc(r.what)}</b>${r.note?'<br><small>Note: '+esc(r.note)+'</small>':''}</td><td>${esc(r.name)}</td></tr>`).join('')+`</table></div>`:`<div class="card"><div class="sub">Nothing has been marked dipped in this range yet.</div></div>`);
   }else{
     const g={};cfg.items.forEach(i=>{const k=i.name;(g[k]=g[k]||[]).push(i)});
     body=`<div class="card"><table><tr><th>Part</th><th>How often</th></tr>`+Object.keys(g).map(k=>{const l=g[k];const ev=[...new Set(l.map(i=>i.every))].sort((a,b)=>a-b);const lab=ev.length===1?'Every '+ev[0]+' days':'Every 14 or 28 days';const nums=l[0].type==='spindle'?' (spindles '+l.map(i=>i.num).join(', ')+')':' (left and right hand)';return `<tr><td><b>${esc(k)}</b>${nums}</td><td>${lab}</td></tr>`}).join('')+`</table></div>`;
   }
   $('#app').innerHTML=`<div class="stick"><div class="hdr"><small>Dept 386 Dip List · Week ${w} of 4</small><h1>${range}</h1><div class="nav"><button id="pv">◀</button><button id="nx">▶</button><button id="td">Current week</button><span class="sp"></span><button id="pr">Print</button><button id="lo">Log out</button></div><div class="bar"><i style="width:${total?Math.round(done/total*100):0}%"></i></div><div class="cnt">${done} of ${total} dipped for the week of ${fmt(weekStart)}</div></div>
-  <div class="tabs">${wide?`<div class="tab ${tab==='all'?'on':''}" data-t="all">Dip list ${done}/${total}</div>`:`<div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div>`}<div class="tab ${tab==='ot'?'on':''}" data-t="ot">Other ${others.length||''}</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
-  bind();printView(range,w);
+  <div class="tabs">${wide?`<div class="tab ${tab==='all'?'on':''}" data-t="all">Dip list ${done}/${total}</div>`:`<div class="tab ${tab==='ins'?'on':''}" data-t="ins">Inserts ${c.ia}/${c.it}</div><div class="tab ${tab==='sp'?'on':''}" data-t="sp">Spindles ${c.sa}/${c.st}</div>`}<div class="tab ${tab==='ot'?'on':''}" data-t="ot">Other ${others.length||''}</div><div class="tab ${tab==='hi'?'on':''}" data-t="hi">History</div><div class="tab ${tab==='sc'?'on':''}" data-t="sc">Schedule</div></div></div>${body}<div class="note">Signed in as ${esc(lget('dipname')||'(no name yet)')}. <a href="#" id="chn">Change name</a></div>`;
+  pvArgs=[range,w];bind();printView(range,w);
 }
 function photo(i){const s=imgs[i.img];return `<div class="ph"${s?` data-big="${i.img}"`:''}>${s?`<img src="${s}" alt="">`:''}</div>`}
 function card(i){
@@ -109,8 +113,25 @@ function printView(range,w){
   n=4;[sp.slice(0,6),sp.slice(6)].forEach(c=>{if(c.length)html+=page((w%2?'Odd':'Even')+' Spindles',c,n++)});
   $('#print').innerHTML=html;
 }
+function histFrom(){if(!hrange)return '0000-00-00';return iso(addDays(mondayOf(new Date()),-7*(hrange-1)))}
+async function loadHist(){try{hist=await backend.getHistory(histFrom())}catch(e){hist=[]}}
+function histRows(){
+  const by={};cfg.items.forEach(i=>by[i.id]=i);const from=histFrom();
+  return hist.filter(x=>x.week>=from).map(x=>{
+    let what;if(x.kind==='other')what='Other: '+x.what;else{const i=by[x.item];what=i?(i.type==='spindle'?'Spindle '+i.num+' · '+i.name:i.name+(i.hand?' · '+i.hand:'')):x.item}
+    return {ts:x.ts,when:new Date(x.ts).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' '+new Date(x.ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),what,name:x.name||'',note:x.note||''};
+  }).sort((a,b)=>a.ts-b.ts);
+}
+function printHistory(){
+  const rows=histRows(),lab={1:'This week',4:'Last 4 weeks',8:'Last 8 weeks',26:'Last 6 months',0:'All history'}[hrange];
+  $('#print').innerHTML=`<div class="hpr"><div style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#4a5361">COATINGS DEPT 386 · MUSTANG METALLIZERS</div><h1>Dip Completion History</h1><div class="pbn" style="margin-bottom:10px"><span style="font-size:16px;font-weight:800">${lab.toUpperCase()} · OLDEST FIRST</span><span style="font-size:13px;font-weight:600">Printed ${new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</span></div><table><thead><tr><th>Date and time</th><th>What</th><th>Name</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.when)}</td><td><b>${esc(r.what)}</b>${r.note?'<div class="hn">Note: '+esc(r.note)+'</div>':''}</td><td>${esc(r.name)}</td></tr>`).join('')||'<tr><td colspan="3">Nothing dipped in this range.</td></tr>'}</tbody></table></div>`;
+  const back=()=>{window.removeEventListener('afterprint',back);printView(...pvArgs)};window.addEventListener('afterprint',back);
+  window.print();
+}
 function bind(){
-  document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{tab=e.dataset.t;render()});
+  document.querySelectorAll('[data-hr]').forEach(e=>e.onclick=async()=>{hrange=+e.dataset.hr;await loadHist();render()});
+  if($('#phi'))$('#phi').onclick=printHistory;
+  document.querySelectorAll('[data-t]').forEach(e=>e.onclick=async()=>{tab=e.dataset.t;if(tab==='hi')await loadHist();render()});
   $('#pv').onclick=()=>{const p=addDays(weekStart,-7);if(p<pd(cfg.start))return;weekStart=p;watch();render()};
   $('#nx').onclick=()=>{weekStart=addDays(weekStart,7);watch();render()};
   $('#td').onclick=()=>{const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;watch();render()};
