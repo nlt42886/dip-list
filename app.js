@@ -16,19 +16,28 @@ function showModal(html){$('#box').innerHTML=html;$('#modal').classList.add('on'
 function hideModal(){$('#modal').classList.remove('on')}
 function ask(title,label,def){return new Promise(res=>{showModal(`<h2>${title}</h2><input type="text" id="mi" value="${esc(def||'')}" placeholder="${label}" autocomplete="off"><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">OK</button></div>`);const i=$('#mi');setTimeout(()=>i.focus(),50);$('#mc').onclick=()=>{hideModal();res(null)};$('#mo').onclick=()=>{const v=i.value.trim();if(!v)return;hideModal();res(v)}})}
 function yes(title,text){return new Promise(res=>{showModal(`<h2>${title}</h2><p>${text}</p><div class="row2"><button class="btn2" id="mc">No</button><button class="btn" id="mo">Yes</button></div>`);$('#mc').onclick=()=>{hideModal();res(false)};$('#mo').onclick=()=>{hideModal();res(true)}})}
+function partize(){
+  const by={};cfg.items.forEach(i=>by[i.id]=i);const parts={};
+  cfg.items.filter(i=>i.type==='insert').forEach(i=>{const b=i.id.replace(/[LR]$/,'');if(!parts[b]||/L$/.test(i.id))parts[b]=Object.assign({},i,{id:b,hand:'',every:7})});
+  cfg.items=cfg.items.concat(Object.values(parts));
+  Object.keys(cfg.weeks).forEach(w=>{const seen=new Set();cfg.weeks[w]=cfg.weeks[w].map(id=>by[id]&&by[id].type==='insert'?id.replace(/[LR]$/,''):id).filter(id=>seen.has(id)?false:(seen.add(id),true))});
+}
 function pad(n){return String(n).padStart(2,'0')}
 function localDT(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
-function dipForm(title,withWhat){return new Promise(res=>{
-  showModal(`<h2>${title}</h2>`+(withWhat?`<label class="fl">What was dipped</label><input type="text" id="fw" placeholder="Liners, parts, anything" autocomplete="off">`:'')+`<label class="fl">Initials or name</label><input type="text" id="fi" value="${esc(lget('dipname')||'')}" maxlength="30" autocomplete="off"><label class="fl">When was it dipped</label><div class="chips" id="fc"><button type="button" class="chip on" data-m="0">Just now</button><button type="button" class="chip" data-m="30">30 minutes ago</button><button type="button" class="chip" data-m="60">1 hour ago</button><button type="button" class="chip" data-m="120">2 hours ago</button><button type="button" class="chip" data-m="x">Pick date and time</button></div><input type="datetime-local" id="fd" value="${localDT(Date.now())}" style="display:none;margin-top:8px"><label class="fl">Notes (optional)</label><textarea id="fn" rows="3" placeholder="Anything worth noting"></textarea><div class="err" id="fe"></div><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">Save</button></div>`);
+function dipForm(title,withWhat,qty){return new Promise(res=>{
+  showModal(`<h2>${title}</h2>`+(qty?['L','R'].map(h=>`<label class="fl">${h==='L'?'Left Hand':'Right Hand'} - how many?</label><div class="qc" data-h="${h}"><button type="button" class="chip" data-v="4">4</button><button type="button" class="chip" data-v="8">8</button><input type="number" class="qn" inputmode="numeric" min="0" placeholder="Type #"></div>`).join(''):'')+(withWhat?`<label class="fl">What was dipped</label><input type="text" id="fw" placeholder="Liners, parts, anything" autocomplete="off">`:'')+`<label class="fl">Initials or name</label><input type="text" id="fi" value="${esc(lget('dipname')||'')}" maxlength="30" autocomplete="off"><label class="fl">When was it dipped</label><div class="chips" id="fc"><button type="button" class="chip on" data-m="0">Just now</button><button type="button" class="chip" data-m="30">30 minutes ago</button><button type="button" class="chip" data-m="60">1 hour ago</button><button type="button" class="chip" data-m="120">2 hours ago</button><button type="button" class="chip" data-m="x">Pick date and time</button></div><input type="datetime-local" id="fd" value="${localDT(Date.now())}" style="display:none;margin-top:8px"><label class="fl">Notes (optional)</label><textarea id="fn" rows="3" placeholder="Anything worth noting"></textarea><div class="err" id="fe"></div><div class="row2"><button class="btn2" id="mc">Cancel</button><button class="btn" id="mo">Save</button></div>`);
   let mins='0';
+  document.querySelectorAll('.qc').forEach(r=>{const inp=r.querySelector('.qn');r.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const on=c.classList.contains('on');r.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));if(!on)c.classList.add('on');inp.value=''});inp.oninput=()=>r.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'))});
+  const qv=h=>{const r=document.querySelector('.qc[data-h="'+h+'"]');const c=r.querySelector('.chip.on');const v=c?c.dataset.v:r.querySelector('.qn').value;const n=parseInt(v,10);return isNaN(n)?0:n};
   document.querySelectorAll('#fc .chip').forEach(c=>c.onclick=()=>{mins=c.dataset.m;document.querySelectorAll('#fc .chip').forEach(x=>x.classList.toggle('on',x===c));$('#fd').style.display=mins==='x'?'block':'none'});
   $('#mc').onclick=()=>{hideModal();res(null)};
   $('#mo').onclick=()=>{
     const w=withWhat?$('#fw').value.trim():'',n=$('#fi').value.trim(),t=mins==='x'?new Date($('#fd').value).getTime():Date.now()-Number(mins)*60000,note=$('#fn').value.trim();
     if(withWhat&&!w){$('#fe').textContent='Enter what was dipped.';return}
+    if(qty&&qv('L')+qv('R')<1){$('#fe').textContent='Pick or type how many were dipped.';return}
     if(!n){$('#fe').textContent='Enter your initials or name.';return}
     if(isNaN(t)){$('#fe').textContent='Pick a date and time.';return}
-    lset('dipname',n);hideModal();res({what:w,name:n,ts:t,note});
+    lset('dipname',n);hideModal();res(qty?{what:w,name:n,ts:t,note,left:qv('L'),right:qv('R')}:{what:w,name:n,ts:t,note});
   };
 })}
 
@@ -45,6 +54,7 @@ async function start(){
   $('#app').innerHTML='<div class="login"><p>Loading...</p></div>';
   try{cfg=await backend.getConfig();try{const r=await fetch('schedule.json?'+Date.now(),{cache:'no-store'});if(r.ok){const o=await r.json();cfg.weeks=o.weeks;cfg.items.forEach(i=>{if(o.every&&o.every[i.id])i.every=o.every[i.id]})}}catch(_){}}catch(e){$('#app').innerHTML='<div class="login"><p>Could not reach the list. Check the connection and reopen.</p></div>';return}
   if(!cfg){seedView();return}
+  partize();
   try{imgs=await backend.getImages()}catch(e){imgs={}}
   const t=mondayOf(new Date()),s=pd(cfg.start);weekStart=t<s?s:t;
   watch();render();
@@ -95,7 +105,7 @@ function card(i){
   const d=dips[i.id];
   const sub=i.hand||'';
   return `<div class="card${d?' isdone':''}"><div class="top">${photo(i)}<div style="flex:1"><div class="nm">${esc(i.name)}</div><div class="sub">${sub}</div></div>${i.type==='spindle'?`<div class="snum"><small>SPINDLE</small><b>${esc(i.num)}</b></div>`:''}</div>`+
-   (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
+   (d?`<div class="done"><span>✓ Dipped by ${esc(d.name)} at ${fmtTime(d.ts)}${d.left!=null?'<br><b>Left Hand '+d.left+' · Right Hand '+d.right+'</b>':''}${d.note?'<br>Note: '+esc(d.note):''}</span><button data-un="${i.id}">Undo</button></div>`:`<button class="btn" data-mk="${i.id}">MARK AS DIPPED</button>`)+`</div>`;
 }
 function printView(range,w){
   const M=d=>`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`;
@@ -106,16 +116,17 @@ function printView(range,w){
   const CB='<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;align-self:center"><div style="width:28px;height:28px;border:2.5px solid #000"></div><span style="font-size:8px;font-weight:800;letter-spacing:.06em">DONE</span></div>';
   const nl=l=>`<span style="display:flex;align-items:flex-end;gap:4px;height:18px"><span style="width:34px">${l}</span><span style="flex:1;border-bottom:1.5px solid #000;height:13px"></span></span>`;
   const CHK='<svg width="22" height="18" viewBox="0 0 22 18"><path d="M2 10 L8 16 L20 2" fill="none" stroke="#000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const COLS={spindle:'96px 330px 100px 210px',insert:'96px 236px 128px 276px'};
+  const COLS={spindle:'96px 330px 100px 210px',insert:'96px 236px 200px 204px'};
+  const qb=l=>`<span style="display:flex;align-items:flex-end;gap:6px"><span style="width:84px">${l}</span><span style="font-size:10px;font-weight:600">Qty</span><span style="flex:1;border-bottom:1.5px solid #000;height:15px"></span></span>`;
   const TOP='<div style="white-space:nowrap;font-size:11px;font-weight:600;letter-spacing:.08em;color:#222">DIP SCHEDULE · COATINGS DEPT 386 · MUSTANG METALLIZERS</div>';
   const dateBlk=`<div style="text-align:center;line-height:1.25"><div style="font-size:10px;font-weight:700;letter-spacing:.1em;white-space:nowrap">DIP SCHEDULE FOR</div><div style="font-size:14px;font-weight:800;white-space:nowrap">${rng}</div></div>`;
   const wkbar=(left,right)=>`<div class="qw"><span style="font-size:26px;font-weight:800;letter-spacing:.02em;white-space:nowrap">${left}</span>${right}</div>`;
   const row=i=>{const sp=i.type==='spindle';
     return `<div class="pr" style="grid-template-columns:${COLS[i.type]}"><div style="padding-left:8px"><div class="pp">${imgs[i.img]?`<img src="${imgs[i.img]}">`:''}</div></div>`+
     `<div style="padding-left:8px;display:flex;align-items:center;gap:14px">${sp?tag(i.num):''}<div style="font-weight:800;font-size:19px;line-height:1.15">${esc(i.name)}</div></div>`+
-    `<div style="text-align:center;font-weight:800;font-size:16px">${esc(i.hand||(sp?'N/A':''))}</div>`+
+    (sp?`<div style="text-align:center;font-weight:800;font-size:16px">${esc(i.hand||'N/A')}</div>`:`<div style="padding:0 8px;display:flex;flex-direction:column;gap:10px;font-size:14px;font-weight:800">${qb('Left Hand')}${qb('Right Hand')}</div>`)+
     `<div style="padding-left:8px;display:flex;align-items:stretch;gap:10px;height:44px">${CB}<div style="display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#222;font-weight:600;flex:1;padding-right:8px">${nl('Name')}${nl('Time')}</div></div></div>`};
-  const th=sp=>`<div class="pth" style="grid-template-columns:${COLS[sp?'spindle':'insert']}"><div style="padding-left:8px;width:100px;text-align:center">PHOTO</div><div style="padding-left:8px">${sp?'SPINDLE # / PART NAME':'INSERT PART NAME'}</div><div style="text-align:center">HAND</div><div style="padding-left:8px;display:flex;gap:10px;align-items:center"><span style="width:28px;display:flex;justify-content:center">${CHK}</span><span style="flex:1;text-align:center;padding-left:38px;padding-right:8px">DIPPED BY</span></div></div>`;
+  const th=sp=>`<div class="pth" style="grid-template-columns:${COLS[sp?'spindle':'insert']}"><div style="padding-left:8px;width:100px;text-align:center">PHOTO</div><div style="padding-left:8px">${sp?'SPINDLE # / PART NAME':'INSERT PART NAME'}</div>${sp?'<div style="text-align:center">HAND</div>':'<div style="padding-left:8px">HAND / HOW MANY DIPPED</div>'}<div style="padding-left:8px;display:flex;gap:10px;align-items:center"><span style="width:28px;display:flex;justify-content:center">${CHK}</span><span style="flex:1;text-align:center;padding-left:38px;padding-right:8px">DIPPED BY</span></div></div>`;
   const foot=(t,n)=>`<div class="pft"><div style="flex:1;border-bottom:1px solid #14181f;height:22px;display:flex;align-items:flex-end">${t}</div><b>${n}</b></div>`;
   const titleRow=(t,r)=>`<div class="qt"><h1>${t}</h1>${r}</div>`;
   const meta=`<div class="pmeta"><span>PLANT<b>Plant 1</b></span><span>ROTATION<b>Week ${w} of 4</b></span></div>`;
@@ -128,9 +139,9 @@ function printView(range,w){
     `<div style="height:8px"></div><div><div style="${G};border-bottom:1px solid #000;padding-bottom:5px;height:26px;box-sizing:border-box">${hd('WHAT WAS DIPPED')}${hd('DATE')}${hd('TIME')}${hd('NAME')}</div>`+
     Array.from({length:17},()=>`<div style="${G};height:46px;padding-bottom:6px;box-sizing:border-box">${ul}${ul}${ul}${ul}</div>`).join('')+`</div>${foot('Notes:','Page 6 of 6')}</div>`;
   const ins=items('insert'),sp=items('spindle').sort((a,b)=>(+a.num)-(+b.num));
-  const hand=(ins[0]&&ins[0].hand)||'';
+  const hand='';
   let html='',n=1;
-  [ins.slice(0,6),ins.slice(6,11),ins.slice(11)].forEach(c=>{if(c.length)html+=page(hand+' Inserts',c,n++)});
+  [ins.slice(0,6),ins.slice(6,11),ins.slice(11)].forEach(c=>{if(c.length)html+=page('Inserts',c,n++)});
   n=4;[sp.slice(0,6),sp.slice(6)].forEach(c=>{if(c.length)html+=page((w%2?'Odd':'Even')+' Spindles',c,n++)});
   html+=other;
   const pdl=pastDue();
@@ -142,7 +153,7 @@ async function loadHist(){try{hist=await backend.getHistory(histFrom())}catch(e)
 function histRows(){
   const by={};cfg.items.forEach(i=>by[i.id]=i);const from=histFrom();
   return hist.filter(x=>x.week>=from).map(x=>{
-    let what;if(x.kind==='other')what='Other: '+x.what;else{const i=by[x.item];what=i?(i.type==='spindle'?'Spindle '+i.num+' · '+i.name:i.name+(i.hand?' · '+i.hand:'')):x.item}
+    let what;if(x.kind==='other')what='Other: '+x.what;else{const i=by[x.item];what=i?(i.type==='spindle'?'Spindle '+i.num+' · '+i.name:i.name+(x.left!=null?' · Left Hand '+x.left+' · Right Hand '+x.right:(i.hand?' · '+i.hand:''))):x.item}
     return {id:x.item,ts:x.ts,week:x.week,kind:x.kind,time:new Date(x.ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),what,name:x.name||'',note:x.note||''};
   }).sort((a,b)=>a.ts-b.ts);
 }
@@ -176,8 +187,8 @@ function bind(){
   $('#lo').onclick=()=>backend.logout();
   $('#chn').onclick=async e=>{e.preventDefault();const n=await ask('Your initials or name','Initials or name',lget('dipname'));if(n){lset('dipname',n);render()}};
   document.querySelectorAll('[data-big]').forEach(p=>p.onclick=()=>{showModal(`<img src="${imgs[p.dataset.big]}" alt="" style="width:100%;border-radius:8px"><div class="row2" style="margin-top:12px"><button class="btn" id="mc">Close</button></div>`);$('#mc').onclick=hideModal;$('#modal').onclick=e=>{if(e.target.id==='modal')hideModal()}});
-  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const f=await dipForm('Mark as dipped');if(!f)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
-  document.querySelectorAll('[data-mkp]').forEach(b=>b.onclick=async()=>{const f=await dipForm('Mark as dipped');if(!f)return;try{await backend.setDip(iso(addDays(weekStart,-7)),b.dataset.mkp,{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=async()=>{const it=cfg.items.find(x=>x.id===b.dataset.mk),q=it&&it.type==='insert';const f=await dipForm('Mark as dipped',false,q);if(!f)return;try{await backend.setDip(iso(weekStart),b.dataset.mk,q?{name:f.name,ts:f.ts,note:f.note,left:f.left,right:f.right}:{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
+  document.querySelectorAll('[data-mkp]').forEach(b=>b.onclick=async()=>{const it=cfg.items.find(x=>x.id===b.dataset.mkp),q=it&&it.type==='insert';const f=await dipForm('Mark as dipped',false,q);if(!f)return;try{await backend.setDip(iso(addDays(weekStart,-7)),b.dataset.mkp,q?{name:f.name,ts:f.ts,note:f.note,left:f.left,right:f.right}:{name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}});
   document.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(await yes('Undo this?','Remove the check mark for this item?'))backend.clearDip(iso(weekStart),b.dataset.un)});
   const a=$('#addo');if(a)a.onclick=async()=>{const f=await dipForm('Add another item dipped',true);if(!f)return;try{await backend.addOther(iso(weekStart),{what:f.what,name:f.name,ts:f.ts,note:f.note})}catch(e){alert('Could not save. Check the connection.')}};
   document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(await yes('Remove this?','Remove this item from the list?'))backend.delOther(b.dataset.del)});
